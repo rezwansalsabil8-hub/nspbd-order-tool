@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NSPBD · Order Extractor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=JetBrains+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0d14;
+  --surface: #15151f;
+  --surface2: #1c1c2a;
+  --border: rgba(255,255,255,0.08);
+  --accent: #00e5a0;
+  --accent2: #6c63ff;
+  --wa: #25d366;
+  --text: #f0f0f8;
+  --muted: #7a7a9a;
+  --red: #ff5f6d;
+  --yellow: #ffc74a;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; }
+
+.topbar {
+  background:var(--surface); border-bottom:1px solid var(--border);
+  padding:14px 28px; display:flex; align-items:center; justify-content:space-between;
+  position:sticky; top:0; z-index:100;
+}
+.brand { font-family:'Syne',sans-serif; font-size:17px; font-weight:800; letter-spacing:1px; }
+.brand em { color:var(--accent); font-style:normal; }
+.brand-sub { font-size:11px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-top:2px; }
+.setup-btn { background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--muted); font-family:'DM Sans',sans-serif; font-size:12px; padding:7px 14px; border-radius:8px; cursor:pointer; transition:.2s; }
+.setup-btn:hover { color:var(--text); border-color:rgba(255,255,255,0.2); }
+
+.drawer-overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:200; display:none; backdrop-filter:blur(4px); }
+.drawer { position:fixed; top:0; right:-500px; width:460px; max-width:95vw; height:100vh; background:var(--surface); border-left:1px solid var(--border); z-index:201; overflow-y:auto; padding:32px 28px; transition:right .3s cubic-bezier(.4,0,.2,1); }
+.drawer.open { right:0; }
+.drawer h2 { font-family:'Syne',sans-serif; font-size:18px; font-weight:700; margin-bottom:6px; }
+.drawer-sub { color:var(--muted); font-size:13px; margin-bottom:28px; }
+.drawer-close { position:absolute; top:20px; right:20px; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
+.drawer-close:hover { color:var(--text); }
+
+.fg { margin-bottom:18px; }
+.fg label { display:block; font-size:10px; text-transform:uppercase; letter-spacing:2px; color:var(--muted); margin-bottom:7px; font-weight:500; }
+.fg input, .fg select { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:10px 14px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:13px; outline:none; transition:.2s; }
+.fg input:focus, .fg select:focus { border-color:var(--accent); }
+.fg input::placeholder { color:var(--muted); }
+.hint { font-size:11px; color:var(--muted); margin-top:5px; line-height:1.6; }
+.hint a { color:var(--accent2); text-decoration:none; }
+
+.save-btn { width:100%; background:var(--accent); color:#0d0d14; font-family:'Syne',sans-serif; font-weight:700; font-size:14px; border:none; border-radius:10px; padding:13px; cursor:pointer; transition:.2s; margin-top:8px; }
+.save-btn:hover { opacity:.9; }
+
+.oauth-box { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:16px; margin-top:20px; }
+.oauth-box h4 { font-family:'Syne',sans-serif; font-size:13px; margin-bottom:10px; color:var(--yellow); }
+.oauth-box ol { padding-left:18px; font-size:12px; color:var(--muted); line-height:2; }
+.oauth-box code { display:block; background:rgba(0,0,0,.5); border-radius:6px; padding:8px 12px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--accent); margin:8px 0; }
+.warn-badge { display:inline-block; background:rgba(255,199,74,.12); color:var(--yellow); font-size:10px; padding:3px 8px; border-radius:20px; margin-top:8px; }
+
+.main { max-width:1100px; margin:0 auto; padding:32px 20px; }
+.sec-label { font-size:10px; text-transform:uppercase; letter-spacing:3px; color:var(--muted); margin-bottom:14px; }
+
+.paste-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; margin-bottom:20px; }
+.paste-card textarea { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:16px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:12.5px; line-height:1.8; resize:vertical; outline:none; transition:.2s; min-height:160px; }
+.paste-card textarea:focus { border-color:var(--accent2); }
+.paste-card textarea::placeholder { color:var(--muted); }
+
+.btn { display:inline-flex; align-items:center; gap:7px; padding:10px 20px; border-radius:9px; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500; border:none; cursor:pointer; transition:.18s; }
+.btn-extract { background:var(--accent2); color:#fff; }
+.btn-extract:hover { background:#5751e0; transform:translateY(-1px); }
+.btn-extract:disabled { background:#3a3a5c; color:var(--muted); cursor:not-allowed; transform:none; }
+.btn-clear { background:rgba(255,255,255,0.05); color:var(--muted); border:1px solid var(--border); }
+.btn-clear:hover { color:var(--text); }
+.btn-add { background:var(--accent); color:#0d0d14; font-weight:700; }
+.btn-add:hover { opacity:.9; transform:translateY(-1px); }
+.btn-add:disabled { background:#1a3d2e; color:var(--muted); cursor:not-allowed; transform:none; }
+.btn-export { background:rgba(255,255,255,0.05); color:var(--muted); border:1px solid var(--border); font-size:12px; }
+.btn-export:hover { color:var(--text); }
+.btn-row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; align-items:center; }
+
+.result-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; margin-bottom:20px; display:none; }
+.result-card.visible { display:block; animation:fadeUp .3s ease; }
+.result-card h3 { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; margin-bottom:18px; color:var(--accent); }
+
+.fields-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-bottom:20px; }
+.fi { display:flex; flex-direction:column; gap:5px; }
+.fi label { font-size:10px; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); }
+.fi input, .fi select { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:9px 12px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:13px; outline:none; transition:.2s; }
+.fi input:focus, .fi select:focus { border-color:var(--accent); }
+.profit-note { font-size:11px; color:var(--accent); margin-top:3px; }
+
+.st { display:none; border-radius:8px; padding:10px 14px; font-size:13px; align-items:center; gap:10px; margin-top:12px; }
+.st.show { display:flex; }
+.st.ok { background:rgba(0,229,160,.1); color:var(--accent); border:1px solid rgba(0,229,160,.2); }
+.st.err { background:rgba(255,95,109,.1); color:var(--red); border:1px solid rgba(255,95,109,.2); }
+.st.load { background:rgba(108,99,255,.1); color:var(--accent2); border:1px solid rgba(108,99,255,.2); }
+.st.warn { background:rgba(255,199,74,.1); color:var(--yellow); border:1px solid rgba(255,199,74,.2); }
+@keyframes spin { to{transform:rotate(360deg)} }
+.spin { width:14px; height:14px; border:2px solid transparent; border-top-color:currentColor; border-radius:50%; animation:spin .7s linear infinite; flex-shrink:0; }
+
+.history-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; }
+.history-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+.history-head h3 { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; }
+.counter { background:rgba(0,229,160,.15); color:var(--accent); font-size:11px; padding:3px 10px; border-radius:20px; font-weight:600; }
+.tbl-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; white-space:nowrap; }
+th { text-align:left; padding:8px 12px; font-size:10px; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); border-bottom:1px solid var(--border); font-weight:400; }
+td { padding:10px 12px; border-bottom:1px solid rgba(255,255,255,.04); }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:rgba(255,255,255,.02); }
+.tag { display:inline-block; padding:2px 8px; border-radius:20px; font-size:10px; font-weight:600; }
+.tag-ok { background:rgba(0,229,160,.15); color:var(--accent); }
+.tag-wa { background:rgba(37,211,102,.15); color:var(--wa); }
+.empty { text-align:center; padding:40px; color:var(--muted); font-size:13px; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.paste-card,.result-card,.history-card { animation:fadeUp .4s ease both; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="brand">NSP<em>BD</em> · Order Tool</div>
+    <div class="brand-sub">WhatsApp → Google Sheets</div>
+  </div>
+  <button class="setup-btn" onclick="toggleDrawer()">⚙ Setup</button>
+</div>
+
+<!-- DRAWER -->
+<div class="drawer-overlay" id="overlay" onclick="toggleDrawer()"></div>
+<div class="drawer" id="drawer">
+  <button class="drawer-close" onclick="toggleDrawer()">✕</button>
+  <h2>⚙ Configuration</h2>
+  <div class="drawer-sub">একবার setup করুন — browser এ save থাকবে</div>
+
+  <div class="fg">
+    <label>Anthropic API Key</label>
+    <input type="password" id="cfg_anthropic" placeholder="sk-ant-api03-..." />
+    <div class="hint"><a href="https://console.anthropic.com/keys" target="_blank">console.anthropic.com</a> → API Keys থেকে নিন</div>
+  </div>
+  <div class="fg">
+    <label>Google OAuth Token</label>
+    <input type="password" id="cfg_oauth" placeholder="ya29.a0..." />
+    <div class="hint">Sheet এ write করতে লাগবে — নিচের guide দেখুন</div>
+  </div>
+  <div class="fg">
+    <label>Spreadsheet ID</label>
+    <input type="text" id="cfg_sheet_id" placeholder="1v31ZNqmvSOSkh53CFIfl8Te..." />
+    <div class="hint">Sheet URL এ /d/ এর পরের অংশ</div>
+  </div>
+  <div class="fg">
+    <label>Sheet Tab Name</label>
+    <input type="text" id="cfg_tab" placeholder="Sheet1" />
+  </div>
+  <div class="fg">
+    <label>Default Seller (আপনার নাম)</label>
+    <input type="text" id="cfg_seller" placeholder="Rezwan" />
+  </div>
+
+  <button class="save-btn" onclick="saveConfig()">💾 Save Configuration</button>
+  <div id="cfg_st" class="st" style="margin-top:10px;"></div>
+
+  <div class="oauth-box">
+    <h4>⚡ OAuth Token কীভাবে পাবেন?</h4>
+    <ol>
+      <li>আপনার Google Sheet খুলুন</li>
+      <li><strong>Extensions → Apps Script</strong></li>
+      <li>নিচের code paste করে Run করুন:</li>
+    </ol>
+    <code>function getToken() {
+  Logger.log(ScriptApp.getOAuthToken());
+}</code>
+    <ol start="4">
+      <li>Execution log এ token দেখাবে — copy করুন</li>
+      <li>উপরের OAuth Token field এ paste করুন</li>
+    </ol>
+    <div class="warn-badge">⚠ Token ~1 ঘণ্টা পর expire হয়</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <div class="sec-label">Step 1 — WhatsApp Message Paste করুন</div>
+  <div class="paste-card">
+    <textarea id="wa_msg" placeholder="WhatsApp conversation এখানে paste করুন...
+
+উদাহরণ:
+Ovi: Netflix TV 1 month lagbe
+Number: 01711-123456
+আমার reply: ok 450 taka
+
+অথবা যেকোনো format — AI বুঝে নেবে।"></textarea>
+    <div class="btn-row">
+      <button class="btn btn-extract" id="btn_extract" onclick="extractOrder()">🤖 AI দিয়ে Extract করুন</button>
+      <button class="btn btn-clear" onclick="clearAll()">✕ Clear</button>
+    </div>
+    <div class="st" id="st_extract"></div>
+  </div>
+
+  <div class="result-card" id="result_card">
+    <h3>✅ Details Review করুন — দরকারে edit করুন</h3>
+    <div class="fields-grid">
+      <div class="fi"><label>Customer Name</label><input type="text" id="f_name" placeholder="—" /></div>
+      <div class="fi"><label>Phone / Number</label><input type="text" id="f_number" placeholder="—" /></div>
+      <div class="fi"><label>Product</label><input type="text" id="f_product" placeholder="Netflix Mobile" /></div>
+      <div class="fi"><label>Duration</label><input type="text" id="f_duration" placeholder="1 Month" /></div>
+      <div class="fi"><label>Purchase Date</label><input type="text" id="f_date" placeholder="dd.mm.yyyy" /></div>
+      <div class="fi"><label>Source</label>
+        <select id="f_source">
+          <option value="whats app">WhatsApp</option>
+          <option value="Facebook page">Facebook Page</option>
+          <option value="Messenger">Messenger</option>
+        </select>
+      </div>
+      <div class="fi"><label>Price (৳)</label><input type="number" id="f_price" placeholder="320" oninput="autoProfit()" /></div>
+      <div class="fi"><label>Base Price (৳)</label><input type="number" id="f_base" placeholder="275" oninput="autoProfit()" /></div>
+      <div class="fi">
+        <label>Profit (৳)</label>
+        <input type="number" id="f_profit" placeholder="45" />
+        <div class="profit-note" id="profit_note"></div>
+      </div>
+      <div class="fi"><label>Sold By</label><input type="text" id="f_seller" placeholder="Rezwan" /></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-add" id="btn_add" disabled onclick="addToSheet()">📊 Google Sheet এ Add করুন</button>
+    </div>
+    <div class="st" id="st_sheet"></div>
+  </div>
+
+  <div class="history-card">
+    <div class="history-head">
+      <h3>📜 এই Session এর Orders</h3>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span class="counter" id="order_count">0 orders</span>
+        <button class="btn btn-export" onclick="exportCSV()">⬇ CSV Export</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <div class="empty" id="empty_msg">এখনো কোনো order add করা হয়নি</div>
+      <table id="hist_table" style="display:none;">
+        <thead><tr>
+          <th>#</th><th>Name</th><th>Product</th><th>Duration</th>
+          <th>Date</th><th>Source</th><th>Price</th><th>Profit</th><th>Seller</th><th>Status</th>
+        </tr></thead>
+        <tbody id="hist_body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let sessionOrders = [];
+
+// CONFIG
+function toggleDrawer() {
+  const d = document.getElementById('drawer');
+  d.classList.toggle('open');
+  document.getElementById('overlay').style.display = d.classList.contains('open') ? 'block' : 'none';
+  loadCfgToForm();
+}
+function saveConfig() {
+  const cfg = {
+    anthropic: document.getElementById('cfg_anthropic').value.trim(),
+    oauth: document.getElementById('cfg_oauth').value.trim(),
+    sheetId: document.getElementById('cfg_sheet_id').value.trim(),
+    tab: document.getElementById('cfg_tab').value.trim() || 'Sheet1',
+    seller: document.getElementById('cfg_seller').value.trim(),
+  };
+  localStorage.setItem('nspbd_cfg', JSON.stringify(cfg));
+  showSt('cfg_st','ok','✅ Saved!');
+  document.getElementById('f_seller').value = cfg.seller;
+}
+function loadCfgToForm() {
+  const c = getCfg();
+  if (c.anthropic) document.getElementById('cfg_anthropic').value = c.anthropic;
+  if (c.oauth) document.getElementById('cfg_oauth').value = c.oauth;
+  if (c.sheetId) document.getElementById('cfg_sheet_id').value = c.sheetId;
+  if (c.tab) document.getElementById('cfg_tab').value = c.tab;
+  if (c.seller) document.getElementById('cfg_seller').value = c.seller;
+}
+function getCfg() { return JSON.parse(localStorage.getItem('nspbd_cfg') || '{}'); }
+
+// STATUS
+function showSt(id, type, msg, persist) {
+  const el = document.getElementById(id);
+  el.className = 'st show ' + type;
+  el.innerHTML = (type==='load'?'<div class="spin"></div>':'') + msg;
+  if (!persist) setTimeout(() => el.classList.remove('show'), 4500);
+}
+
+// AUTO PROFIT
+function autoProfit() {
+  const p = parseFloat(document.getElementById('f_price').value)||0;
+  const b = parseFloat(document.getElementById('f_base').value)||0;
+  if (p && b) {
+    const profit = p - b;
+    document.getElementById('f_profit').value = profit;
+    document.getElementById('profit_note').textContent = `→ ৳${p} − ৳${b} = ৳${profit}`;
+  }
+}
+
+// EXTRACT
+async function extractOrder() {
+  const msg = document.getElementById('wa_msg').value.trim();
+  if (!msg) { showSt('st_extract','warn','⚠️ Message paste করুন আগে'); return; }
+  const cfg = getCfg();
+  if (!cfg.anthropic) { showSt('st_extract','err','⚠️ Setup এ Anthropic API Key দিন'); return; }
+
+  document.getElementById('btn_extract').disabled = true;
+  showSt('st_extract','load','AI extract করছে...', true);
+
+  const today = new Date();
+  const todayStr = `${String(today.getDate()).padStart(2,'0')}.${String(today.getMonth()+1).padStart(2,'0')}.${today.getFullYear()}`;
+
+  const prompt = `You are an order extraction assistant for NSPBD, a Bangladeshi digital subscription reseller.
+
+Extract order details from this WhatsApp conversation and return ONLY valid JSON.
+
+WhatsApp Message:
+"""
+${msg}
+"""
+
+Return this exact JSON:
+{
+  "name": "customer name or empty string",
+  "number": "phone number or empty string",
+  "product": "product name (Netflix Mobile / Netflix TV / Netflix TV+APV / Spotify / YouTube / Amazon Prime / HBO Max / NordVPN / ExpressVPN / Crunchyroll / ChatGPT / Claude AI / Canva Pro / CapCut Pro / Disney+ / Hoichoi / Zee5 / Microsoft 365 / etc.)",
+  "duration": "e.g. 1 Month / 3 Month / 6 Month / 12 Month / 15 days",
+  "date": "dd.mm.yyyy — use today ${todayStr} if not mentioned",
+  "source": "whats app",
+  "price": price as number or 0,
+  "base": base cost price as number or 0,
+  "profit": price minus base as number or 0
+}
+
+Return ONLY the JSON, no markdown, no explanation.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key': cfg.anthropic,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:500,
+        messages:[{role:'user', content:prompt}]
+      })
+    });
+    if (!res.ok) { const e=await res.json(); throw new Error(e.error?.message||'API error'); }
+    const data = await res.json();
+    const raw = data.content[0].text.trim().replace(/```json|```/g,'').trim();
+    const p = JSON.parse(raw);
+
+    document.getElementById('f_name').value = p.name||'';
+    document.getElementById('f_number').value = p.number||'';
+    document.getElementById('f_product').value = p.product||'';
+    document.getElementById('f_duration').value = p.duration||'1 Month';
+    document.getElementById('f_date').value = p.date||todayStr;
+    document.getElementById('f_source').value = p.source||'whats app';
+    document.getElementById('f_price').value = p.price||'';
+    document.getElementById('f_base').value = p.base||'';
+    document.getElementById('f_profit').value = p.profit||'';
+    document.getElementById('f_seller').value = cfg.seller||'';
+    if (p.price && p.base) document.getElementById('profit_note').textContent = `→ ৳${p.price} − ৳${p.base} = ৳${p.profit}`;
+
+    document.getElementById('result_card').classList.add('visible');
+    document.getElementById('btn_add').disabled = false;
+    showSt('st_extract','ok','✅ Details extract হয়েছে — review করে add করুন');
+  } catch(e) {
+    showSt('st_extract','err','❌ Error: '+e.message);
+  } finally {
+    document.getElementById('btn_extract').disabled = false;
+  }
+}
+
+// ADD TO SHEET
+async function addToSheet() {
+  const cfg = getCfg();
+  if (!cfg.oauth) { showSt('st_sheet','err','⚠️ Setup এ OAuth Token দিন'); return; }
+  if (!cfg.sheetId) { showSt('st_sheet','err','⚠️ Setup এ Spreadsheet ID দিন'); return; }
+
+  const order = {
+    name: document.getElementById('f_name').value,
+    number: document.getElementById('f_number').value,
+    product: document.getElementById('f_product').value,
+    duration: document.getElementById('f_duration').value,
+    date: document.getElementById('f_date').value,
+    source: document.getElementById('f_source').value,
+    price: document.getElementById('f_price').value,
+    base: document.getElementById('f_base').value,
+    profit: document.getElementById('f_profit').value,
+    seller: document.getElementById('f_seller').value,
+  };
+
+  document.getElementById('btn_add').disabled = true;
+  showSt('st_sheet','load','Google Sheet এ লিখছে...', true);
+
+  const sl = sessionOrders.length + 1;
+  const row = [
+    sl,
+    order.name + (order.number ? ` (${order.number})` : ''),
+    order.number,
+    order.product,
+    order.duration,
+    order.date,
+    order.source,
+    parseFloat(order.price)||0,
+    parseFloat(order.base)||0,
+    parseFloat(order.profit)||0,
+    order.seller,
+    '', ''
+  ];
+
+  try {
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${cfg.sheetId}/values/${encodeURIComponent(cfg.tab)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+    const res = await fetch(url, {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+cfg.oauth, 'Content-Type':'application/json'},
+      body: JSON.stringify({values:[row]})
+    });
+    if (!res.ok) {
+      const e = await res.json();
+      const m = e.error?.message||'Sheet error';
+      if (m.includes('UNAUTHENTICATED')||m.includes('invalid_grant')) throw new Error('OAuth token expire — Setup থেকে নতুন token দিন');
+      throw new Error(m);
+    }
+
+    sessionOrders.push(order);
+    addToHistory(order, sessionOrders.length);
+    showSt('st_sheet','ok','✅ Google Sheet এ add হয়েছে!');
+
+    setTimeout(() => {
+      document.getElementById('wa_msg').value = '';
+      document.getElementById('result_card').classList.remove('visible');
+      document.getElementById('btn_add').disabled = true;
+      document.getElementById('profit_note').textContent = '';
+    }, 1500);
+  } catch(e) {
+    showSt('st_sheet','err','❌ '+e.message);
+    document.getElementById('btn_add').disabled = false;
+  }
+}
+
+// HISTORY
+function addToHistory(o, idx) {
+  document.getElementById('empty_msg').style.display = 'none';
+  document.getElementById('hist_table').style.display = 'table';
+  document.getElementById('order_count').textContent = `${idx} order${idx>1?'s':''}`;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td style="color:var(--muted)">${idx}</td>
+    <td><strong>${o.name||'—'}</strong></td>
+    <td>${o.product||'—'}</td>
+    <td style="color:var(--muted)">${o.duration||'—'}</td>
+    <td style="color:var(--muted)">${o.date||'—'}</td>
+    <td><span class="tag tag-wa">${o.source}</span></td>
+    <td><strong>৳${o.price||0}</strong></td>
+    <td style="color:var(--accent)">৳${o.profit||0}</td>
+    <td style="color:var(--muted)">${o.seller||'—'}</td>
+    <td><span class="tag tag-ok">✓ Added</span></td>`;
+  document.getElementById('hist_body').prepend(tr);
+}
+
+// CSV
+function exportCSV() {
+  if (!sessionOrders.length) { alert('কোনো order নেই এই session এ'); return; }
+  const h = ['Name','Number','Product','Duration','Date','Source','Price','Base','Profit','Seller'];
+  const rows = sessionOrders.map(o =>
+    [o.name,o.number,o.product,o.duration,o.date,o.source,o.price,o.base,o.profit,o.seller]
+    .map(v=>`"${(v||'').toString().replace(/"/g,'""')}"`).join(',')
+  );
+  const csv = [h.join(','),...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download = `NSPBD_Orders_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+function clearAll() {
+  document.getElementById('wa_msg').value = '';
+  document.getElementById('result_card').classList.remove('visible');
+  document.getElementById('btn_add').disabled = true;
+  document.getElementById('st_extract').classList.remove('show');
+}
+
+// INIT
+const c0 = getCfg();
+if (c0.seller) document.getElementById('f_seller').value = c0.seller;
+</script>
+</body>
+</html>
